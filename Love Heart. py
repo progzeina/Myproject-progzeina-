@@ -1,0 +1,53 @@
+import tkinter as tk, tkinter.font as tkf, math
+WORDS = ["I love you", "Seni seviyorum", "Te amo", "Je t'aime", "Ich liebe dich", "Ti amo", "사랑해", "愛してる", "我爱你", "Я тебя люблю", "Eu te amo", "Aku cinta kamu", "Kocham cię", "Jag älskar dig", "Anh yêu em", "Ik hou van jou", "Σ' αγαπώ", "Te iubesc", "Mahal kita", "Rakastan sinua", "Szeretlek", "Jeg elsker deg", "Volim te", "Miluji tě", "Ég elska þig", "Ana bahebak", "รักเธอ"]
+SPEED, FADE, ROWS = 2, 30, 17
+root = tk.Tk(); root.attributes("-fullscreen", True); root.configure(bg="black")
+W, H = root.winfo_screenwidth(), root.winfo_screenheight()
+cv = tk.Canvas(root, width=W, height=H, bg="black", highlightthickness=0); cv.pack()
+root.bind("<Key>", lambda e: root.destroy()); root.bind("<Button-1>", lambda e: root.destroy())
+SCALE = min(W, H) * 0.88 / 34
+FONT = max(8, int(SCALE * 0.5))
+F = tkf.Font(family="Arial", size=FONT, weight="bold")
+def raw(a): return (16*math.sin(a)**3, 13*math.cos(a) - 5*math.cos(2*a) - 2*math.cos(3*a) - math.cos(4*a))
+ys = [raw(i/100)[1] for i in range(629)]
+ym = (min(ys) + max(ys)) / 2
+curve = [((p := raw(2*math.pi*i/2000))[0]*SCALE, (p[1] - ym)*SCALE) for i in range(2000)]
+def runs(y):
+    xs = sorted(x1 + (y-y1)*(x2-x1)/(y2-y1) for (x1, y1), (x2, y2) in zip(curve, curve[-1:] + curve[:-1]) if (y1 > y) != (y2 > y))
+    return list(zip(xs[::2], xs[1::2]))
+def meet(A, B): return [(max(a, c), min(b, d)) for a, b in A for c, d in B if min(b, d) - max(a, c) > 0]
+top, bot = max(y for _, y in curve), min(y for _, y in curve)
+hh = FONT * 0.8
+step = (top - bot - 2*hh) / (ROWS - 1)
+G0, G1 = FONT * 1.1, FONT * 3
+layout, k = [], 0
+for r in range(ROWS):
+    y = bot + hh + r*step
+    for l, rr in meet(meet(runs(y), runs(y + hh)), runs(y - hh)):
+        l += FONT*0.4; rr -= FONT*0.4
+        row, tot = [], 0
+        while True:
+            w = WORDS[(k + len(row)) % len(WORDS)]; wd = F.measure(w)
+            if tot + wd + G0*len(row) > rr - l: break
+            row.append((w, wd)); tot += wd
+        if not row: continue
+        k += len(row)
+        gap = min(G1, (rr - l - tot) / (len(row) - 1)) if len(row) > 1 else 0
+        x = (l + rr)/2 - (tot + gap*(len(row)-1))/2
+        for w, wd in row:
+            layout.append((x + wd/2, y, w)); x += wd + gap
+REDS = [(255, 31, 31), (255, 59, 59), (224, 16, 16), (255, 90, 77), (230, 0, 40)]
+active, n, shown = [], 0, 0
+def tick():
+    global n, shown
+    n += 1
+    if n % SPEED == 1 and shown < len(layout):
+        x, y, w = layout[shown]
+        i = cv.create_text(W/2 + x, H/2 - y, text=w, fill="#000000", font=F)
+        active.append([i, REDS[shown % 5], n]); shown += 1
+    for a in active[:]:
+        f = min(1, (n - a[2]) / FADE)
+        cv.itemconfig(a[0], fill="#%02x%02x%02x" % tuple(int(v*f) for v in a[1]))
+        if f == 1: active.remove(a)
+    if shown < len(layout) or active: root.after(25, tick)
+tick(); root.mainloop()
